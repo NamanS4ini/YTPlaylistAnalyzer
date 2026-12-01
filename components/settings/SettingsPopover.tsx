@@ -1,5 +1,7 @@
 "use client";
 
+import LayoutSwitch from "./LayoutSwitch";
+
 import { Settings } from "lucide-react";
 import {
     Popover,
@@ -33,6 +35,7 @@ export default function SettingsPopover({ currentPage = "playlist" }: SettingsPo
                 <div>
                     {showHomepageSettings && (
                         <div className="space-y-6 border-t border-zinc-800 pt-6">
+                            <LayoutSwitch card />
                             <HomepageSettings showTitle={false} />
                         </div>
                     )}

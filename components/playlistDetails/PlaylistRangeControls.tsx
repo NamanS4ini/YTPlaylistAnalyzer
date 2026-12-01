@@ -11,6 +11,7 @@ type PlaylistRangeControlsProps = {
     initialStart: number;
     initialEnd: number;
     disabled?: boolean;
+    compact?: boolean;
     onFilteredVideosChange: (videos: VideoData[] | null) => void;
 };
 
@@ -42,6 +43,7 @@ export default function PlaylistRangeControls({
     initialStart,
     initialEnd,
     disabled = false,
+    compact = false,
     onFilteredVideosChange,
 }: PlaylistRangeControlsProps) {
     const [draftRange, setDraftRange] = useState<[number, number]>(() =>
@@ -127,12 +129,13 @@ export default function PlaylistRangeControls({
     };
 
     return (
-        <div className={`w-full max-w-4xl mx-auto px-5 mt-4 mb-6 ${disabled ? "opacity-60" : ""}`}>
+        <div className={`w-full ${compact ? "" : "max-w-4xl mx-auto px-5 mt-4 mb-6"} ${disabled ? "opacity-60" : ""}`}>
             <div className="grid items-center gap-4 md:grid-cols-[120px_minmax(0,1fr)_120px]">
                 <div className="space-y-2">
                     <label className="text-xs font-medium text-zinc-400">Start</label>
                     <Input
                         type="number"
+                        aria-label="First video in range"
                         min={1}
                         max={playlistLength}
                         value={draftStart}
@@ -163,6 +166,7 @@ export default function PlaylistRangeControls({
                     <label className="text-xs font-medium text-zinc-400">End</label>
                     <Input
                         type="number"
+                        aria-label="Last video in range"
                         min={1}
                         max={playlistLength}
                         value={draftEnd}

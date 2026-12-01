@@ -1,154 +1,193 @@
-import { VideoData } from "@/lib/types";
+import { useEffect, useRef, useState } from "react";
+import { useFundingBanner } from "@/contexts/FundingBannerContext";
+import { Clock3 } from "lucide-react";
+import type { VideoData } from "@/lib/types";
 
 interface StatisticsCardsProps {
-    videoData: VideoData[];
-    speed: string;
-    setSpeed: (speed: string) => void;
-    convertToHrs: (seconds: number) => string;
+  videoData: VideoData[];
+  docked: boolean;
+  visibleCount: number;
+  onReset: () => void;
+  speed: string;
+  setSpeed: (speed: string) => void;
+  convertToHrs: (seconds: number) => string;
 }
 
-export default function StatisticsCards({ videoData, speed, setSpeed, convertToHrs }: StatisticsCardsProps) {
-    const totalDuration = videoData.reduce(
-        (acc, item) => acc + (item.duration ? Number(item.duration) : 0),
-        0
+export default function StatisticsCards({
+  docked,
+  videoData,
+  visibleCount,
+  onReset,
+  speed,
+  setSpeed,
+  convertToHrs,
+}: StatisticsCardsProps) {
+  const timedVideos = videoData.filter((item) => item.duration != null);
+  const seconds = timedVideos.reduce(
+    (sum, item) => sum + Number(item.duration),
+    0
+  );
+  const average = timedVideos.length
+    ? convertToHrs(Math.round(seconds / timedVideos.length))
+    : "Unavailable";
+  const rate = Number(speed);
+  const validRate = rate >= 0.25 && rate <= 5;
+  const watchTime = (value: number) =>
+    convertToHrs(Math.round(seconds / value));
+  const hasDuration = timedVideos.length > 0;
+
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [pastHeading, setPastHeading] = useState(false);
+  const { isBannerVisible } = useFundingBanner();
+
+  useEffect(() => {
+    const target = heading.current;
+    if (!target) return;
+    const offset = isBannerVisible ? 112 : 80;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setPastHeading(entry.boundingClientRect.bottom <= offset);
+      },
+      { rootMargin: `-${offset}px 0px 0px 0px` }
     );
-    const averageDuration = videoData.length > 0 ? Math.round(totalDuration / videoData.length) : 0;
-    const playbackDurations = [1.25, 1.5, 1.75, 2.0];
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [isBannerVisible]);
 
-    return (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 p-5 max-w-6xl w-full mx-auto">
-            {/* Total Statistics Card */}
-            <div className="bg-zinc-950  hover:bg-zinc-900  border border-zinc-700/50 rounded-2xl p-6 shadow-2xl w-full transition-all duration-300 hover:shadow-zinc-800/20 hover:scale-[1.02]">
-                <div className="flex items-center gap-3 mb-6">
-                    <div className="p-3 bg-blue-500/10 rounded-xl">
-                        <svg className="w-6 h-6 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
-                        </svg>
-                    </div>
-                    <h3 className="text-lg font-semibold text-zinc-100">Statistics</h3>
-                </div>
-                <div className="space-y-5">
-                    <div className="group">
-                        <p className="text-sm text-zinc-400 mb-1">Total Videos</p>
-                        <p className="text-3xl font-bold text-blue-400">
-                            {videoData.length.toLocaleString("en-GB")}
-                        </p>
-                    </div>
-                    <div className="h-px"></div>
-                    <div className="group">
-                        <p className="text-sm text-zinc-400 mb-1">Total Duration</p>
-                        <p className="text-2xl font-bold text-zinc-100">
-                            {convertToHrs(totalDuration)}
-                        </p>
-                    </div>
-                    <div className="h-px"></div>
-                    <div className="group">
-                        <p className="text-sm text-zinc-400 mb-1">Average Duration</p>
-                        <p className="text-2xl font-bold text-zinc-100">
-                            {convertToHrs(averageDuration)}
-                        </p>
-                    </div>
-                </div>
-            </div>
+  const selectedTime = !videoData.length
+    ? "No videos selected"
+    : !hasDuration
+      ? "Duration unavailable"
+      : validRate
+        ? watchTime(rate)
+        : "Check playback speed";
+  const resetButton = videoData.length < visibleCount && (
+    <button
+      type="button"
+      onClick={onReset}
+      aria-label="Reset video selection"
+      className="rounded-lg border border-zinc-600 px-3 py-2 text-sm text-white hover:bg-zinc-800"
+    >
+      Reset
+    </button>
+  );
 
-            {/* Engagement Card */}
-            <div className="bg-zinc-950  hover:bg-zinc-900  border border-zinc-700/50 rounded-2xl p-6 shadow-2xl w-full transition-all duration-300 hover:shadow-zinc-800/20 hover:scale-[1.02]">
-                <div className="flex items-center gap-3 mb-6">
-                    <div className="p-3 bg-pink-500/10 rounded-xl">
-                        <svg className="w-6 h-6 text-pink-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-                        </svg>
-                    </div>
-                    <h3 className="text-lg font-semibold text-zinc-100">Engagement</h3>
-                </div>
-                <div className="space-y-5">
-                    <div className="group">
-                        <p className="text-sm text-zinc-400 mb-1">Total Likes</p>
-                        <p className="text-3xl font-bold  text-pink-400">
-                            {videoData
-                                .reduce((acc, item) => acc + (item.likes || 0), 0)
-                                .toLocaleString("en-GB")}
-                        </p>
-                    </div>
-                    <div className="h-px"></div>
-                    <div className="group">
-                        <p className="text-sm text-zinc-400 mb-1">Total Views</p>
-                        <p className="text-3xl font-bold text-indigo-400">
-                            {videoData
-                                .reduce((acc, item) => acc + (item.views || 0), 0)
-                                .toLocaleString("en-GB")}
-                        </p>
-                    </div>
-                    <div className="h-px"></div>
-                    <div className="group">
-                        <p className="text-sm text-zinc-400 mb-1">Total Comments</p>
-                        <p className="text-3xl font-bold text-cyan-400">
-                            {videoData
-                                .reduce((acc, item) => acc + (item.comments || 0), 0)
-                                .toLocaleString("en-GB")}
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            {/* Playback Speed Card */}
-            <div className="bg-zinc-950  hover:bg-zinc-900  border border-zinc-700/50 rounded-2xl p-6 shadow-2xl w-full transition-all duration-300 hover:shadow-zinc-800/20 hover:scale-[1.02]">
-                <div className="flex items-center gap-3 mb-6">
-                    <div className="p-3 bg-green-500/10 rounded-xl">
-                        <svg className="w-6 h-6 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                        </svg>
-                    </div>
-                    <h3 className="text-lg font-semibold text-zinc-100">Playback Speed</h3>
-                </div>
-                <div className="space-y-4">
-                    <div className="flex items-center justify-between py-2 px-3 rounded-lg bg-zinc-800/50 hover:bg-zinc-800 transition-colors">
-                        <span className="text-sm font-medium text-zinc-300">1.25x</span>
-                        <span className="text-sm font-bold text-zinc-100">
-                            {convertToHrs(Math.round(totalDuration / playbackDurations[0]))}
-                        </span>
-                    </div>
-                    <div className="flex items-center justify-between py-2 px-3 rounded-lg bg-zinc-800/50 hover:bg-zinc-800 transition-colors">
-                        <span className="text-sm font-medium text-zinc-300">1.50x</span>
-                        <span className="text-sm font-bold text-zinc-100">
-                            {convertToHrs(Math.round(totalDuration / playbackDurations[1]))}
-                        </span>
-                    </div>
-                    <div className="flex items-center justify-between py-2 px-3 rounded-lg bg-zinc-800/50 hover:bg-zinc-800 transition-colors">
-                        <span className="text-sm font-medium text-zinc-300">1.75x</span>
-                        <span className="text-sm font-bold text-zinc-100">
-                            {convertToHrs(Math.round(totalDuration / playbackDurations[2]))}
-                        </span>
-                    </div>
-                    <div className="flex items-center justify-between py-2 px-3 rounded-lg bg-zinc-800/50 hover:bg-zinc-800 transition-colors">
-                        <span className="text-sm font-medium text-zinc-300">2.00x</span>
-                        <span className="text-sm font-bold text-zinc-100">
-                            {convertToHrs(Math.round(totalDuration / playbackDurations[3]))}
-                        </span>
-                    </div>
-                    <div className="pt-2 border-t border-zinc-700/50">
-                        <div className="flex items-center gap-2">
-                            <input
-                                className="flex-1 px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-500/50 focus:border-green-500 transition-all"
-                                type="number"
-                                step="0.25"
-                                min="0.25"
-                                max="5"
-                                placeholder="Custom"
-                                onChange={(e) => setSpeed(e.target.value)}
-                                value={speed}
-                            />
-                            <span className="text-sm font-bold text-zinc-100 min-w-[80px] text-right">
-                                {convertToHrs(
-                                    Math.round(
-                                        totalDuration / (parseFloat(speed) || 1)
-                                    )
-                                )}
-                            </span>
-                        </div>
-                    </div>
-                </div>
-            </div>
+  return (
+    <section aria-label="Playlist statistics" className={`grid gap-4 pb-3 ${docked ? "" : "lg:grid-cols-[2fr_1fr]"}`}>
+      <div className="min-w-0 rounded-2xl border border-blue-400/25 bg-linear-to-br from-blue-950/60 to-zinc-900 p-5 sm:p-7">
+        <h2
+          id="playlist-watch-time"
+          ref={heading}
+          tabIndex={-1}
+          className="scroll-mt-28 flex items-center gap-2 font-medium text-blue-200"
+        >
+          <Clock3 className="size-5" aria-hidden="true" /> Selected watch time
+        </h2>
+        <p className="my-3 text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl lg:text-3xl">
+          {selectedTime}
+        </p>
+        <p className="text-sm text-zinc-300">
+          {videoData.length} of {visibleCount} selected ·{" "}
+          {hasDuration && validRate ? `${rate}× playback · ` : ""}Average video
+          length: {average}
+        </p>
+        {timedVideos.length < videoData.length && (
+          <p className="mt-1 text-sm text-amber-200">
+            Duration available for {timedVideos.length} of {videoData.length}{" "}
+            selected videos.
+          </p>
+        )}
+        {resetButton && <div className="mt-2">{resetButton}</div>}
+        <fieldset className="mt-5 border-t border-white/10 pt-2">
+          <legend className="pr-3 text-sm font-medium text-zinc-300">
+            Playback speed
+          </legend>
+          <div className="flex flex-wrap items-end gap-2">
+            {[1, 1.25, 1.5, 1.75, 2].map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={rate === value}
+                onClick={() => setSpeed(String(value))}
+                className="rounded-lg border border-white/15 px-3 py-2 text-left text-sm hover:border-blue-400 aria-pressed:border-blue-400 aria-pressed:bg-blue-500/20"
+              >
+                <span className="block font-semibold">{value}×</span>
+                {hasDuration && (
+                  <span className="block text-xs text-zinc-300">
+                    {watchTime(value)}
+                  </span>
+                )}
+              </button>
+            ))}
+            <label className="text-xs text-zinc-300">
+              Custom speed
+              <input
+                type="number"
+                min="0.25"
+                max="5"
+                step="any"
+                value={speed}
+                aria-invalid={!validRate}
+                onChange={(event) => setSpeed(event.target.value)}
+                className="mt-1 block w-20 rounded-md border border-zinc-600 bg-zinc-950 px-2 py-1.5 text-base text-white"
+              />
+            </label>
+          </div>
+          {!validRate && (
+            <p className="mt-2 text-sm text-amber-200">
+              Enter a speed between 0.25× and 5×.
+            </p>
+          )}
+        </fieldset>
+      </div>
+      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-5 sm:p-7">
+        <h2 className="font-medium text-zinc-200">Engagement</h2>
+        <dl className="mt-3 divide-y divide-zinc-800">
+          {(["views", "likes", "comments"] as const).map((metric) => {
+            const available = videoData.filter(
+              (video) => video[metric] != null
+            );
+            const total = available.reduce(
+              (sum, video) => sum + Number(video[metric]),
+              0
+            );
+            return (
+              <div
+                key={metric}
+                className="flex items-baseline justify-between gap-3 py-3"
+              >
+                <dt className="text-sm capitalize text-zinc-400">{metric}</dt>
+                <dd className="font-semibold tabular-nums">
+                  {available.length
+                    ? total.toLocaleString("en-GB")
+                    : "Unavailable"}
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
+      </div>
+      {pastHeading && (
+        <div className="fixed inset-x-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-lg items-center justify-between gap-3 rounded-xl border border-blue-400/40 bg-zinc-900 px-4 py-3 shadow-xl lg:hidden">
+          <a
+            href="#playlist-watch-time"
+            aria-label="Back to full watch-time analysis"
+            className="min-w-0 rounded hover:underline"
+          >
+            <span className="block text-xs text-blue-200">
+              Selected watch time
+            </span>
+            <span className="font-semibold tabular-nums">{selectedTime}</span>
+            <span className="block text-xs text-zinc-300">
+              {videoData.length} of {visibleCount} selected
+              {validRate && ` · ${rate}×`}
+              {timedVideos.length < videoData.length &&
+                ` · ${timedVideos.length} with known duration`}
+            </span>
+          </a>
+          {resetButton}
         </div>
-    );
+      )}
+    </section>
+  );
 }

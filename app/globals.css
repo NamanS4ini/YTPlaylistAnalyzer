@@ -130,6 +130,10 @@
 }
 
 @layer base {
+  :where(button, a[href], summary, select, input[type="checkbox"], input[type="radio"], [role="button"], [role="switch"], [role="option"]):not(:disabled):not([aria-disabled="true"]):not([data-disabled]) {
+    cursor: pointer;
+  }
+
   * {
     @apply border-border outline-ring/50;
   }

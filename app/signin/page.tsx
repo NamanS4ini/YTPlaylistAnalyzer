@@ -1,3 +1,4 @@
+import AccountLayout from "@/components/auth/AccountLayout";
 import React from 'react'
 import SignIn from '@/components/auth/signin'
 import { SignOut } from '@/components/auth/signout'
@@ -13,6 +14,7 @@ export default async function UserAvatar() {
     const session = await auth()
 
     return (
+        <AccountLayout signedIn={Boolean(session)} email={session?.user?.email}>
         <div className='min-h-screen w-full py-20 bg-zinc-950 flex justify-center items-center p-4 relative'>
             {/* Background gradient */}
             <div className="absolute top-0 w-full overflow-hidden left-1/2 -translate-x-1/2 max-w-150 h-75 bg-blue-600/10 rounded-full blur-[120px] pointer-events-none" />
@@ -160,5 +162,6 @@ export default async function UserAvatar() {
                 )}
             </Card>
         </div>
+        </AccountLayout>
     )
 }

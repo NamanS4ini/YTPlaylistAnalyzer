@@ -44,6 +44,44 @@ export default function VideoCard({
     };
 
 
+    if (settings.layout === "new") {
+        const params = new URLSearchParams({ v: item.id });
+        if (playlistId && playlistId !== "uploaded") params.set("list", playlistId);
+        const href = `https://www.youtube.com/watch?${params}`;
+        const duration = item.duration == null ? "Duration unavailable" : convertToHrs(Number(item.duration));
+
+        return (
+            <article className="flex min-w-0 items-start gap-2 px-2 py-3 hover:bg-zinc-900/70 sm:items-center sm:gap-4 sm:px-4">
+                <label className="flex min-h-11 cursor-pointer items-center gap-1.5 px-1 text-xs tabular-nums text-zinc-400">
+                    <input type="checkbox" className="size-4 accent-blue-500" checked={selected}
+                        aria-label={`Select ${item.title}`} onChange={event => onToggleSelected(item.id, event.target.checked)} />
+                    {item.position + 1}
+                </label>
+                {thumbnail && item.thumbnail && (
+                    <a href={href} target="_blank" rel="noopener noreferrer" aria-label={`Watch ${item.title}`} tabIndex={-1} className="shrink-0">
+                        <Image loader={wsrvLoader} src={item.thumbnail} alt="" width={112} height={63}
+                            className="aspect-video w-16 rounded object-cover sm:w-24" />
+                    </a>
+                )}
+                <div className="min-w-0 flex-1">
+                    <a href={href} target="_blank" rel="noopener noreferrer" className="line-clamp-2 break-words text-sm font-semibold leading-snug hover:underline sm:text-base">
+                        {item.title}
+                    </a>
+                    <div className="mt-1 truncate text-xs text-zinc-400">
+                        {item.channelId ? <a href={`https://www.youtube.com/channel/${item.channelId}`} target="_blank" rel="noopener noreferrer" className="hover:underline">{item.channelTitle}</a> : item.channelTitle}
+                    </div>
+                    <p className="mt-1 text-xs text-blue-200 sm:hidden">{duration}</p>
+                    <details className="mt-1 text-xs text-zinc-400">
+                        <summary className="w-fit cursor-pointer hover:text-zinc-200">Video stats</summary>
+                        <p className="mt-1">{calcStats(item.views, videoStats)} views · {calcStats(item.likes, videoStats)} likes · {calcStats(item.comments, videoStats)} comments</p>
+                        {item.publishedAt && <p>{convertDate(item.publishedAt)}</p>}
+                    </details>
+                </div>
+                <span className="hidden text-right text-sm tabular-nums text-zinc-300 sm:block">{duration}</span>
+            </article>
+        );
+    }
+
     return (
         <div
             className={`relative bg-zinc-950 hover:bg-zinc-900 border rounded-xl overflow-hidden shadow-xl hover:shadow-2xl hover:shadow-zinc-700/20 transition-all duration-300 group ${

@@ -1,5 +1,8 @@
 "use client";
 
+import { SheetClose } from "@/components/ui/sheet";
+import Link from "next/link";
+import { useSettings } from "@/hooks/useSettings";
 import { signInWithGoogle } from "@/lib/auth-actions"
 import { Button } from "@/components/ui/button"
 import {
@@ -12,7 +15,12 @@ import {
 } from "@/components/ui/dialog"
 import { Shield, Lock, Eye } from "lucide-react"
 
-export default function SignIn() {
+export default function SignIn({ inSheet = false }: { inSheet?: boolean }) {
+    const { settings } = useSettings();
+    if (settings.layout === "new") {
+        const link = <Link href="/signin" className="rounded-lg border border-zinc-700 px-3 py-2 text-sm font-medium text-white hover:bg-zinc-800">Sign in</Link>;
+        return inSheet ? <SheetClose asChild>{link}</SheetClose> : link;
+    }
     return (
         <Dialog>
             <DialogTrigger asChild>

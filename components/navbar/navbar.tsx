@@ -275,7 +275,7 @@ export default function NavigationMenuDemo() {
                       <SignOut />
                     </div>
                   ) : (
-                    <SignIn />
+                    <SignIn inSheet />
                   )}
                 </div>
               </div>

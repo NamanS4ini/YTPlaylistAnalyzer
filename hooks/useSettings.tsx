@@ -6,6 +6,7 @@ import {
     useCallback,
     useContext,
     useMemo,
+    useEffect,
     useState,
 } from "react";
 
@@ -13,6 +14,7 @@ const MIN_CACHE_EXPIRY_HOURS = 24;
 const DEFAULT_CACHE_EXPIRY_HOURS = 48;
 
 const DEFAULT_SETTINGS: Settings = {
+    layout: "classic",
     thumbnail: true,
     cacheExpireTime: DEFAULT_CACHE_EXPIRY_HOURS,
     loadScreenMode: "default",
@@ -59,6 +61,7 @@ function getSettings(): Settings {
         return {
             ...DEFAULT_SETTINGS,
             ...parsed,
+            layout: parsed.layout === "new" ? "new" : "classic",
             cacheExpireTime: normalizeCacheExpireTime(parsed.cacheExpireTime),
             loadScreenMode: parsed.loadScreenMode ?? DEFAULT_SETTINGS.loadScreenMode,
             showRecentPlaylists: parsed.showRecentPlaylists ?? DEFAULT_SETTINGS.showRecentPlaylists,
@@ -82,7 +85,11 @@ type SettingsContextValue = {
 const SettingsContext = createContext<SettingsContextValue | undefined>(undefined);
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
-    const [settings, setSettings] = useState<Settings>(() => getSettings());
+    const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+
+    useEffect(() => {
+        setSettings(getSettings());
+    }, []);
 
     const updateSettings = useCallback((updates: Partial<Settings>) => {
         setSettings((prev) => {

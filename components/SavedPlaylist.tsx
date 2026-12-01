@@ -1,5 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { Bookmark } from "lucide-react";
+import { useSettings } from "@/hooks/useSettings";
 import Empty from "@/lib/Empty";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
@@ -7,6 +11,7 @@ import PlaylistCard from "./ui/playlistCard";
 import { Playlist } from "@/lib/types";
 
 export default function SavedPlaylist() {
+  const { settings } = useSettings();
   const [thumbnail, setThumbnail] = useState<boolean>(false);
   const [bookmarks, setBookmarks] = useState<Playlist[]>([]);
   useEffect(() => {
@@ -22,6 +27,89 @@ export default function SavedPlaylist() {
     localStorage.setItem("thumbnail", JSON.stringify(!thumbnail));
   }
 
+  if (settings.layout === "new") {
+    return (
+      <main className="mx-auto min-h-screen max-w-3xl px-4 pb-12 pt-24 text-white">
+        <header className="mb-5 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-semibold">Saved playlists</h1>
+            <p className="mt-1 text-sm text-zinc-400">
+              {bookmarks.length} saved in this browser
+            </p>
+          </div>
+          {bookmarks.length > 0 && (
+            <div className="flex items-center gap-2">
+              <Label htmlFor="saved-thumbnails">Thumbnails</Label>
+              <Switch
+                id="saved-thumbnails"
+                checked={thumbnail}
+                onCheckedChange={handleThumbnail}
+              />
+            </div>
+          )}
+        </header>
+        {bookmarks.length ? (
+          <ul className="divide-y divide-zinc-800 rounded-xl border border-zinc-800 bg-zinc-900/40">
+            {bookmarks.map((playlist) => (
+              <li
+                key={playlist.id}
+                className="flex items-center gap-3 px-4 py-3"
+              >
+                {thumbnail && playlist.thumbnail && (
+                  <Image
+                    src={playlist.thumbnail}
+                    width={96}
+                    height={54}
+                    alt=""
+                    className="aspect-video w-20 rounded object-cover"
+                  />
+                )}
+                <div className="min-w-0">
+                  <Link
+                    href={`/${playlist.id}`}
+                    className="break-words font-semibold hover:text-blue-300 hover:underline"
+                  >
+                    {playlist.title}
+                  </Link>
+                  <p className="mt-1 text-sm text-zinc-400">
+                    {playlist.channelId ? (
+                      <a
+                        href={`https://www.youtube.com/channel/${playlist.channelId}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="hover:underline"
+                      >
+                        {playlist.channelTitle}
+                      </a>
+                    ) : (
+                      playlist.channelTitle
+                    )}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <section className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-6">
+            <Bookmark
+              className="mb-3 size-6 text-blue-300"
+              aria-hidden="true"
+            />
+            <h2 className="text-lg font-semibold">No saved playlists yet</h2>
+            <p className="my-3 text-sm text-zinc-400">
+              Open a playlist and choose Bookmark to find it here.
+            </p>
+            <Link
+              href="/"
+              className="text-sm font-medium text-blue-300 hover:underline"
+            >
+              Analyze a playlist
+            </Link>
+          </section>
+        )}
+      </main>
+    );
+  }
   if (bookmarks?.length === 0) {
     return (
       <div className="flex h-dvh justify-center items-center">

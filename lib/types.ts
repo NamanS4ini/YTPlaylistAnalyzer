@@ -39,12 +39,6 @@ type Playlist = {
   channelId: string;
 };
 
-type AnnouncementType = {
-  id: number;
-  message: string;
-  enabled: boolean;
-};
-
 type UploadedPlaylistData = {
   id: string;
   title: string;
@@ -70,6 +64,7 @@ type UploadedVideoData = {
 };
 
 type Settings = {
+  layout: "classic" | "new";
   thumbnail: boolean;
   cacheExpireTime: number;
   loadScreenMode?: "default" | "instant" | "spinner";
@@ -99,7 +94,6 @@ export type {
   PlaylistCard,
   Settings,
   Playlist,
-  AnnouncementType,
   UploadedPlaylistData,
   UploadedVideoData,
 };

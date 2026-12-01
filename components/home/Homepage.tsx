@@ -4,10 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
-import { toast } from "sonner";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, Heart } from "lucide-react";
+import { ArrowRight, ChevronDown, Heart } from "lucide-react";
 import Faq from "./Faq";
 import Recent from "./Recent";
 import Image from "next/image";
@@ -19,63 +18,49 @@ import Footer from "./Footer";
 export default function Homepage({ session }: { session: Session | null }) {
   const router = useRouter();
   const { settings } = useSettings();
-  const [validated, setValidated] = useState(false);
-  const validateURL = (url: string) => {
-    if (Number(start) > Number(end) && end != "") {
-      toast.error("Start range cannot be greater than end range.", {});
-      return;
-    }
-    const regex =
-      /^(https?:\/\/)?(www\.)?(youtube\.com\/playlist\?list=|youtu\.?be\/).+$/;
-    if (regex.test(url)) {
-      setValidated(true);
-      const videoId = url.split("list=")[1]?.split("&")[0];
-      const updatedStart: string = start === "" ? "0" : start;
-      const updatedEnd: string = end === "" ? "5000" : end;
-      router.push(`/${videoId}?start=${updatedStart}&end=${updatedEnd}`);
-    } else {
-      toast.error("Invalid URL. Please recheck your URL");
-    }
-  };
-
-  const handelStart = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (Number(e.target.value) < 0) {
-      setStart("0");
-      return;
-    }
-    if (Number(e.target.value) >= 5000) {
-      setStart("5000");
-      return;
-    }
-    setStart(e.target.value);
-  };
-
-  const handelEnd = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.value === "") {
-      setEnd("");
-      return;
-    }
-    if (Number(e.target.value) < 0) {
-      setEnd("0");
-      return;
-    }
-    if (Number(e.target.value) >= 5000) {
-      setEnd("5000");
-      return;
-    }
-    setEnd(e.target.value);
-  };
-
+  const classic = settings.layout !== "new";
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState("");
   const [url, setURL] = useState("");
-  const [start, setStart] = useState<string>("");
-  const [end, setEnd] = useState<string>("");
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
   const [showAdvanced, setShowAdvanced] = useState(false);
 
-  const handleKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter") {
-      validateURL(url);
+  function analyze(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const input = url.trim();
+    try {
+      const parsed = new URL(
+        input.includes("://") ? input : `https://${input}`
+      );
+      const playlistId = parsed.searchParams.get("list") || "";
+      if (
+        !["http:", "https:"].includes(parsed.protocol) ||
+        ![
+          "youtube.com",
+          "www.youtube.com",
+          "m.youtube.com",
+          "music.youtube.com",
+          "youtu.be",
+        ].includes(parsed.hostname) ||
+        !/^[A-Za-z0-9_-]+$/.test(playlistId)
+      ) {
+        throw new Error();
+      }
+      setError("");
+      const params = new URLSearchParams();
+      if (start) params.set("start", start);
+      if (end) params.set("end", end);
+      startTransition(() =>
+        router.push(`/${playlistId}${params.size ? "?" + params : ""}`)
+      );
+    } catch {
+      setError(
+        "Paste a YouTube playlist link or a video link that includes list=."
+      );
+      document.getElementById("url")?.focus();
     }
-  };
+  }
 
   // Keyboard shortcut: Cmd/Ctrl + K to focus URL input
   useEffect(() => {
@@ -104,120 +89,169 @@ export default function Homepage({ session }: { session: Session | null }) {
             YouTube Playlist Analyzer
           </h1>
         </div>
-        <h2 className="text-zinc-400 text-center max-w-xl mb-2">
-          Instantly calculate total duration, likes, views, and more. Get
-          insights before you even press play.
-        </h2>
-        <p className="text-blue-400 text-center max-w-lg mb-10 font-medium">
-          Know if a playlist is worth finishing before you commit hours of time.
-        </p>
-
-        {/* URL Input */}
-        <div className="w-full max-w-2xl flex flex-col gap-6">
-          <div>
-            <Label className="mb-2" htmlFor="url">
-              YouTube Playlist URL
-            </Label>
-            <Input
-              type="text"
-              id="url"
-              placeholder="Paste YouTube Playlist URL here"
-              value={url}
-              onChange={(e) => setURL(e.target.value)}
-              onKeyUp={handleKeyPress}
-              className="w-full dark py-6 transition-all duration-200 focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500"
-            />
-            <p className="text-xs text-zinc-500 mt-2">
-              Press <kbd className="px-2 py-0.5 bg-zinc-800 border border-zinc-700 rounded text-xs">⌘K</kbd> or <kbd className="px-2 py-0.5 bg-zinc-800 border border-zinc-700 rounded text-xs">Ctrl+K</kbd> to focus or click the input.
+        {classic ? (
+          <>
+            <p className="max-w-xl text-center text-zinc-400 mb-2">
+              Instantly calculate total duration, likes, views, and more. Get
+              insights before you even press play.
             </p>
-          </div>
+            <p className="text-blue-400 text-center max-w-lg mb-10 font-medium">
+              Know if a playlist is worth finishing before you commit hours of
+              time.
+            </p>
+          </>
+        ) : (
+          <p className="mb-8 max-w-lg text-center text-zinc-400">
+            See how long a playlist takes at your playback speed.
+          </p>
+        )}
 
-          {/* Advanced Options Toggle */}
-          <div className="border border-zinc-800 rounded-lg overflow-hidden transition-all duration-300">
-            <button
-              onClick={() => setShowAdvanced(!showAdvanced)}
-              className="w-full flex items-center justify-between px-4 py-3 hover:bg-zinc-900 transition-colors text-sm font-medium text-zinc-300"
-            >
-              <span>Advanced Options</span>
-              <ChevronDown
-                className={`h-4 w-4 transition-transform duration-300 ${showAdvanced ? "rotate-180" : ""
-                  }`}
-              />
-            </button>
-
+        <div className="w-full max-w-2xl flex flex-col gap-6">
+          <form
+            onSubmit={analyze}
+            className={
+              classic
+                ? "flex flex-col gap-3"
+                : "rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 sm:p-6"
+            }
+          >
+            <Label htmlFor="url" className="mb-2">
+              {classic ? "YouTube Playlist URL" : "YouTube playlist link"}
+            </Label>
             <div
-              className={`grid transition-all duration-300 ease-in-out ${showAdvanced
-                ? "grid-rows-[1fr] opacity-100"
-                : "grid-rows-[0fr] opacity-0"
-                }`}
+              className={
+                classic ? "contents" : "flex flex-col gap-2 sm:flex-row"
+              }
             >
-              <div className="overflow-hidden">
-                <div className="px-4 py-4 border-t border-zinc-800 bg-zinc-900/50">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <Label
-                        htmlFor="start"
-                        className="text-sm font-medium text-zinc-400 block mb-2"
-                      >
-                        Start Range
-                      </Label>
-                      <Input
-                        id="start"
-                        type="number"
-                        value={start}
-                        onChange={handelStart}
-                        onKeyUp={handleKeyPress}
-                        placeholder="0"
-                        className="w-full py-5 dark transition-all duration-200 focus:ring-2 focus:ring-blue-500/50"
-                      />
-                    </div>
-
-                    <div>
-                      <Label
-                        htmlFor="end"
-                        className="text-sm font-medium text-zinc-400 block mb-2"
-                      >
-                        End Range
-                      </Label>
-                      <Input
-                        id="end"
-                        type="number"
-                        value={end}
-                        onChange={handelEnd}
-                        onKeyUp={handleKeyPress}
-                        placeholder="5000"
-                        className="w-full py-5 dark transition-all duration-200 focus:ring-2 focus:ring-blue-500/50"
-                      />
-                    </div>
+              <Input
+                id="url"
+                inputMode="url"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={url}
+                onChange={(event) => {
+                  setURL(event.target.value);
+                  setError("");
+                }}
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? "url-error" : undefined}
+                placeholder="Paste a YouTube link"
+                className="dark h-12 min-w-0 bg-zinc-950 sm:flex-1"
+              />
+              {!classic && (
+                <Button
+                  type="submit"
+                  disabled={pending}
+                  className="h-12 cursor-pointer bg-blue-600 px-5 text-white hover:bg-blue-500"
+                >
+                  {pending ? (
+                    <>
+                      <Spinner /> Analyzing…
+                    </>
+                  ) : (
+                    <>
+                      Analyze playlist <ArrowRight aria-hidden="true" />
+                    </>
+                  )}
+                </Button>
+              )}
+            </div>
+            {error && (
+              <p
+                id="url-error"
+                role="alert"
+                className="mt-2 text-sm text-rose-300"
+              >
+                {error}
+              </p>
+            )}
+            {classic && (
+              <p className="hidden text-xs text-zinc-400 sm:block">
+                Press ⌘K or Ctrl+K to focus the input.
+              </p>
+            )}
+            <div
+              className={
+                classic
+                  ? "mt-2 rounded-lg border border-zinc-800 p-3"
+                  : "mt-4 border-t border-zinc-800 pt-3"
+              }
+            >
+              <button
+                type="button"
+                aria-expanded={showAdvanced}
+                aria-controls="playlist-range"
+                onClick={(event) => {
+                  if (
+                    showAdvanced &&
+                    !event.currentTarget.form?.reportValidity()
+                  )
+                    return;
+                  setShowAdvanced(!showAdvanced);
+                }}
+                className="flex min-h-9 cursor-pointer items-center gap-2 rounded text-sm font-medium text-zinc-300 hover:text-white"
+              >
+                <ChevronDown
+                  aria-hidden="true"
+                  className={`size-4 transition-transform ${showAdvanced ? "rotate-180" : ""}`}
+                />
+                {start || end
+                  ? `Video range · ${start || 1} to ${end || "end"}`
+                  : classic
+                    ? "Advanced Options"
+                    : "Choose a video range"}
+              </button>
+              <div id="playlist-range" hidden={!showAdvanced}>
+                <div className="mt-3 grid grid-cols-2 gap-3">
+                  <div>
+                    <Label htmlFor="start" className="mb-2">
+                      First video
+                    </Label>
+                    <Input
+                      id="start"
+                      type="number"
+                      min="1"
+                      max={end || 5000}
+                      placeholder="1"
+                      value={start}
+                      onChange={(event) => setStart(event.target.value)}
+                      className="dark"
+                    />
                   </div>
-                  <p className="text-xs text-zinc-500 mt-3">
-                    Analyze specific portions of large playlists (e.g., videos 10-50)
-                  </p>
+                  <div>
+                    <Label htmlFor="end" className="mb-2">
+                      Last video
+                    </Label>
+                    <Input
+                      id="end"
+                      type="number"
+                      min={start || 1}
+                      max="5000"
+                      placeholder="Last"
+                      value={end}
+                      onChange={(event) => setEnd(event.target.value)}
+                      className="dark"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-
-          <div className="flex justify-center">
-            {/* Button */}
-            {validated ? (
+            {classic && (
               <Button
-                className="w-48 p-4 text-lg mt-2 flex items-center justify-center"
-                disabled
+                type="submit"
+                disabled={pending}
+                className="mx-auto mt-4 w-48 cursor-pointer bg-blue-700 text-white hover:bg-blue-800"
               >
-                <Spinner className="mr-2" />
-                Analyzing...
-              </Button>
-            ) : (
-              <Button
-                variant={"outline"}
-                className="dark w-48 p-4 cursor-pointer bg-blue-700 hover:bg-blue-800 text-lg mt-2 transition-all duration-200 hover:scale-105 active:scale-95"
-                onClick={() => validateURL(url)}
-              >
-                Analyze Playlist
+                {pending ? (
+                  <>
+                    <Spinner /> Analyzing…
+                  </>
+                ) : (
+                  "Analyze Playlist"
+                )}
               </Button>
             )}
-          </div>
+          </form>
 
           {/* Liked Videos Card - Only shown when logged in */}
           {session?.user && (
@@ -227,9 +261,12 @@ export default function Homepage({ session }: { session: Session | null }) {
                   <Heart className="h-5 w-5 text-pink-400" />
                 </div>
                 <div className="flex-1">
-                  <h3 className="text-lg font-semibold text-white mb-1">Your Liked Videos</h3>
+                  <h3 className="text-lg font-semibold text-white mb-1">
+                    Your Liked Videos
+                  </h3>
                   <p className="text-sm text-zinc-400 mb-3">
-                    Analyze your personal collection of liked videos with detailed statistics.
+                    Analyze your personal collection of liked videos with
+                    detailed statistics.
                   </p>
                   <Link href="/LL">
                     <Button
@@ -248,7 +285,9 @@ export default function Homepage({ session }: { session: Session | null }) {
 
       {/* Divider */}
 
-      {(settings.showRecentPlaylists || settings.showNeedHelp || settings.showFooter) && (
+      {(settings.showRecentPlaylists ||
+        settings.showNeedHelp ||
+        settings.showFooter) && (
         <div className="w-full max-w-2xl my-8 h-px bg-linear-to-r from-transparent via-zinc-800 to-transparent" />
       )}
       {settings.showRecentPlaylists && (
@@ -269,9 +308,7 @@ export default function Homepage({ session }: { session: Session | null }) {
       )}
 
       {/* Footer with Privacy and Terms */}
-      {settings.showFooter && (
-        <Footer />
-      )}
+      {settings.showFooter && <Footer />}
     </main>
   );
 }

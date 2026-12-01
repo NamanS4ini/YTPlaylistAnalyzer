@@ -6,6 +6,7 @@ type PlaylistSelectionControlsProps = {
     visibleCount: number;
     selectedCount: number;
     disabled?: boolean;
+    compact?: boolean;
     onToggleAll: (checked: boolean) => void;
     onInvertSelection: () => void;
     onExportCsv?: () => void;
@@ -15,6 +16,7 @@ export default function PlaylistSelectionControls({
     visibleCount,
     selectedCount,
     disabled = false,
+    compact = false,
     onToggleAll,
     onInvertSelection,
     onExportCsv,
@@ -30,8 +32,8 @@ export default function PlaylistSelectionControls({
     }, [someSelected]);
 
     return (
-        <div className="mx-auto w-full max-w-6xl px-5 mt-4">
-            <div className="flex flex-col gap-3 rounded-xl border border-zinc-800 bg-zinc-950/80 px-4 py-3 md:flex-row md:items-center md:justify-between">
+        <div className={compact ? "md:col-span-2" : "mx-auto w-full max-w-6xl px-5 mt-4"}>
+            <div className={`flex flex-col gap-3 md:flex-row md:items-center md:justify-between ${compact ? "border-t border-zinc-800 pt-3" : "rounded-xl border border-zinc-800 bg-zinc-950/80 px-4 py-3"}`}>
                 <label className="flex items-center gap-3 cursor-pointer">
                     <input
                         ref={checkboxRef}

@@ -1,5 +1,7 @@
 "use client";
 
+import LayoutSwitch from "./LayoutSwitch";
+
 import { useSettings } from "@/hooks/useSettings";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -25,6 +27,8 @@ export default function DisplaySettings({
                     <h3 className="text-lg font-semibold mb-4">Display Settings</h3>
                 </div>
             )}
+
+            <LayoutSwitch card />
 
             <div
                 className={`flex items-center justify-between p-4 bg-zinc-900 rounded-lg cursor-pointer transition-opacity ${settings.thumbnail ? 'opacity-100' : 'opacity-60'

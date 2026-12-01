@@ -6,8 +6,11 @@ import { useEffect, useMemo, useState } from "react";
 import { ImageLoaderProps } from "next/image";
 import type { VideoData, PlaylistCard } from "@/lib/types";
 import DetailsSkeleton from "./DetailsSkeleton";
+import ClassicStatisticsCards from "./ClassicStatisticsCards";
+import { useFundingBanner } from "@/contexts/FundingBannerContext";
 import StatisticsCards from "./StatisticsCards";
 import VideoCard from "./VideoCard";
+import SettingsPopover from "../settings/SettingsPopover";
 import SortControls from "./SortControls";
 import PlaylistRangeControls from "./PlaylistRangeControls";
 import PlaylistSelectionControls from "./PlaylistSelectionControls";
@@ -56,11 +59,40 @@ export default function PlaylistDetails({
     const normalizedStart = start || "0";
     const normalizedEnd = end || "5000";
     const { settings } = useSettings();
+    const classic = settings.layout !== "new";
+    const { isBannerVisible } = useFundingBanner();
     const thumbnail = settings.thumbnail;
+    const [analysisSlot, setAnalysisSlot] = useState<HTMLDivElement | null>(null);
+    const [reservedHeight, setReservedHeight] = useState(0);
+    const docked = reservedHeight > 0;
+
+    useEffect(() => {
+        if (!analysisSlot) return;
+        const desktop = window.matchMedia("(min-width: 64rem)");
+        const navbarOffset = isBannerVisible ? 112 : 80;
+        const observer = new IntersectionObserver(([entry]) => {
+            const pastAnalysis = desktop.matches && !entry.isIntersecting &&
+                entry.boundingClientRect.bottom <= navbarOffset;
+            // Keep the original row in place so docking cannot move its own threshold.
+            setReservedHeight(pastAnalysis ? entry.boundingClientRect.height : 0);
+        }, { rootMargin: `-${navbarOffset}px 0px 0px` });
+        function trackDesktop() {
+            observer.disconnect();
+            setReservedHeight(0);
+            if (desktop.matches && analysisSlot) observer.observe(analysisSlot);
+        }
+        trackDesktop();
+        desktop.addEventListener("change", trackDesktop);
+        return () => {
+            desktop.removeEventListener("change", trackDesktop);
+            observer.disconnect();
+        };
+    }, [analysisSlot, isBannerVisible]);
 
     const [isReversed, setIsReversed] = useState<boolean>(false);
     const [sortBy, setSortBy] = useState<string>("position");
     const [isBookmarked, setIsBookmarked] = useState<boolean>(false);
+    const [optionsOpen, setOptionsOpen] = useState(false);
     const [speed, setSpeed] = useState<string>("1");
     const [currentPage, setCurrentPage] = useState<number>(1);
     const [rangeVideoData, setRangeVideoData] = useState<VideoData[] | null>(null);
@@ -108,7 +140,11 @@ export default function PlaylistDetails({
     const selectedVideoCount = selectedVideoData.length;
     const totalPages = Math.max(1, Math.ceil(visibleVideoData.length / videosPerPage));
     const displayPage = Math.min(currentPage, totalPages);
-    const processingToastId = "playlist-processing";
+    const progress = !classic && isProgressiveLoading ? (
+        <p role="status" className="mx-auto mb-3 w-full max-w-6xl rounded-lg bg-blue-950/50 px-4 py-2 text-sm text-blue-200">
+            Loaded {loadedVideos} of {totalVideos ?? loadedVideos} videos. Watch time updates as videos load.
+        </p>
+    ) : null;
 
     const wsrvLoader = ({ src, width, quality }: ImageLoaderProps) => {
         const encoded = encodeURIComponent(src);
@@ -253,33 +289,21 @@ export default function PlaylistDetails({
     }, [visibleVideoData]);
 
     useEffect(() => {
-        if (!isProgressiveLoading) {
-            toast.dismiss(processingToastId);
-            return;
-        }
-
-        const safeRemaining = Math.max(remainingVideos, 0);
-        const safeLoaded = Math.max(loadedVideos, 0);
-        toast.info(
-            `Videos are being processed in the background. Please wait. Loaded: ${safeLoaded}. Remaining videos: ${safeRemaining}.`,
-            {
-                id: processingToastId,
-                duration: Infinity,
-            }
-        );
-    }, [isProgressiveLoading, loadedVideos, remainingVideos]);
-
-    useEffect(() => {
         if (error && visibleVideoData.length > 0) {
             toast.error(`Some videos could not be loaded. Showing ${loadedVideos} loaded videos.`);
         }
     }, [error, loadedVideos, visibleVideoData.length]);
 
     useEffect(() => {
-        return () => {
-            toast.dismiss(processingToastId);
-        };
-    }, [processingToastId]);
+        if (!classic || !isProgressiveLoading) return;
+        toast.info(`Loaded ${loadedVideos} videos. Remaining videos: ${remainingVideos}.`, {
+            id: "playlist-processing", duration: Infinity,
+        });
+    }, [classic, isProgressiveLoading, loadedVideos, remainingVideos]);
+
+    useEffect(() => {
+        return () => { toast.dismiss("playlist-processing"); };
+    }, [classic, isProgressiveLoading]);
 
     const shouldShowSkeleton =
         (() => {
@@ -312,7 +336,8 @@ export default function PlaylistDetails({
     if (shouldShowSkeleton) {
         return (
             <div className="min-h-screen flex flex-col items-center justify-center bg-zinc-950 text-white px-4">
-                <DetailsSkeleton />
+                {progress}
+                <DetailsSkeleton classic={classic} />
             </div>
         );
     }
@@ -416,38 +441,68 @@ export default function PlaylistDetails({
                     </div>
                 </div>
 
-                <StatisticsCards
-                    videoData={selectedVideoData}
-                    speed={speed}
-                    setSpeed={setSpeed}
-                    convertToHrs={convertToHrs}
-                />
+                {progress}
+                {classic && <ClassicStatisticsCards videoData={selectedVideoData} speed={speed}
+                    setSpeed={setSpeed} convertToHrs={convertToHrs} />}
             </div>
 
-            <div>
-                <SortControls
-                    handelSort={handleSort}
-                    handelReverse={handleReverse}
-                    Reversed={isReversed}
-                />
+            <div className={classic ? "contents" : `grid w-full max-w-6xl grid-cols-1 items-start gap-4 [overflow-anchor:none] ${docked ? "lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]" : ""}`}>
+                {!classic && (
+                    <>
+                    <div ref={setAnalysisSlot} aria-hidden="true"
+                        className="pointer-events-none hidden self-stretch lg:col-span-full lg:row-start-1 lg:block"
+                        style={docked ? { height: reservedHeight } : undefined} />
+                    <aside className={`min-w-0 ${docked
+                        ? `lg:sticky lg:col-start-2 lg:row-start-2 lg:overflow-y-auto ${isBannerVisible ? "lg:top-28 lg:max-h-[calc(100dvh-7.5rem)]" : "lg:top-20 lg:max-h-[calc(100dvh-5.5rem)]"}`
+                        : "lg:col-span-full lg:row-start-1"}`}>
+                        <StatisticsCards docked={docked} videoData={selectedVideoData} speed={speed} setSpeed={setSpeed}
+                            convertToHrs={convertToHrs} visibleCount={visibleVideoCount}
+                            onReset={() => handleToggleVisibleRangeSelection(true)} />
+                    </aside>
+                    </>
+                )}
+            <div className={classic ? undefined : "min-w-0 w-full pb-32 lg:col-start-1 lg:row-start-2 lg:pb-8"}>
+                {!classic && <div className="flex items-center justify-between gap-3 py-3">
+                    <div><h2 className="text-xl font-semibold">Videos in playlist</h2>
+                        <p className="text-xs text-zinc-400">{selectedVideoCount} of {visibleVideoCount} selected</p></div>
+                    <div className="flex items-center gap-2">
+                        <button type="button" aria-expanded={optionsOpen} aria-controls="playlist-list-options"
+                            onClick={() => setOptionsOpen(open => !open)} className="rounded-lg border border-zinc-700 px-3 py-2 text-sm md:hidden">
+                            List options
+                        </button>
+                        <SettingsPopover currentPage="playlist" />
+                    </div>
+                </div>}
+                <div id="playlist-list-options" className={classic ? "contents" : `${optionsOpen ? "block" : "hidden"} rounded-xl border border-zinc-800 bg-zinc-900/50 space-y-4 p-4 md:grid md:grid-cols-[auto_minmax(0,1fr)] md:items-end md:gap-x-8 md:gap-y-3 md:space-y-0`}>
+                    <SortControls
+                        handelSort={handleSort}
+                        handelReverse={handleReverse}
+                        sortBy={sortBy}
+                        compact={!classic}
+                        Reversed={isReversed}
+                    />
 
-                <PlaylistRangeControls
-                    videoData={fullVideoData}
-                    playlistLength={playlistLength}
-                    initialStart={Number.parseInt(normalizedStart, 10) || 1}
-                    initialEnd={Number.parseInt(normalizedEnd, 10) || playlistLength}
-                    disabled={loading}
-                    onFilteredVideosChange={setRangeVideoData}
-                />
+                    <PlaylistRangeControls
+                        compact={!classic}
+                        videoData={fullVideoData}
+                        playlistLength={playlistLength}
+                        initialStart={Number.parseInt(normalizedStart, 10) || 1}
+                        initialEnd={Number.parseInt(normalizedEnd, 10) || playlistLength}
+                        disabled={loading}
+                        onFilteredVideosChange={setRangeVideoData}
+                    />
 
-                <PlaylistSelectionControls
-                    visibleCount={visibleVideoCount}
-                    selectedCount={selectedVideoCount}
-                    disabled={loading || visibleVideoCount === 0}
-                    onToggleAll={handleToggleVisibleRangeSelection}
-                    onInvertSelection={handleInvertSelection}
-                    onExportCsv={() => setIsExportModalOpen(true)}
-                />
+                    <PlaylistSelectionControls
+                        compact={!classic}
+                        visibleCount={visibleVideoCount}
+                        selectedCount={selectedVideoCount}
+                        disabled={loading || visibleVideoCount === 0}
+                        onToggleAll={handleToggleVisibleRangeSelection}
+                        onInvertSelection={handleInvertSelection}
+                        onExportCsv={() => setIsExportModalOpen(true)}
+                    />
+
+                </div>
 
                 <div className="flex justify-center items-center gap-2 text-sm text-zinc-400 mt-4">
                     <span>
@@ -457,7 +512,7 @@ export default function PlaylistDetails({
                     </span>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 p-5 max-w-6xl w-full mx-auto">
+                <div className={classic ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 p-5 max-w-6xl w-full mx-auto" : "mt-3 divide-y divide-zinc-800 rounded-xl border border-zinc-800"}>
                     {visibleVideoData
                         .slice((displayPage - 1) * videosPerPage, displayPage * videosPerPage)
                         .map((item) => (
@@ -546,6 +601,7 @@ export default function PlaylistDetails({
                         fullVideos={fullVideoData}
                     />
                 )}
+            </div>
             </div>
         </div>
     );

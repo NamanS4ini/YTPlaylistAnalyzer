@@ -1,97 +1,132 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { X, Info } from "lucide-react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { AnnouncementType } from "@/lib/types";
+import { useEffect, useState } from "react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import LayoutSwitch from "@/components/settings/LayoutSwitch";
 import { useSettings } from "@/hooks/useSettings";
 
+const announcements = [
+  {
+    id: 1034,
+    title: "Try the new playlist layout",
+    content: (
+      <>
+        See watch time at each playback speed and analyze links with a more
+        compact form.
+      </>
+    ),
+    action: <LayoutSwitch />,
+  },
+  {
+    id: 1033,
+    title: "Choose which videos to analyze",
+    content: (
+      <>
+        Select or deselect videos on the results page to adjust your watch time.
+      </>
+    ),
+  },
+  {
+    id: 1025,
+    title: "Support YTPLA",
+    content: (
+      <a
+        className="text-blue-300 underline"
+        href="https://buymeacoffee.com/namansaini"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Buy me a coffee
+      </a>
+    ),
+  },
+];
 
-
-const Announcement = () => {
-  // Edit this array to manage announcements
-  const announcements: AnnouncementType[] = [
-    {
-      id: 1024,
-      message: "You can now sign in to analyze your Liked Videos playlist.\nDuring sign-in, you may see a Google warning because the app is currently under review. This is expected and safe to proceed.",
-      enabled: false,
-    },
-    {
-      id: 1025,
-      message: "Support the project by <a style=\"color:aqua; text-decoration:underline;\" href=\"https://buymeacoffee.com/namansaini\" target=\"_blank\" rel=\"noopener noreferrer\">buying me a coffee!</a>",
-      enabled: true,
-    }, 
-    {
-      id: 1033,
-      message: "New feature: You can now select/deselect videos in the playlist while analyzing!",
-      enabled: true,
-    },
-  ];
-
+export default function Announcement() {
   const { settings } = useSettings();
+  const [dismissed, setDismissed] = useState<number[] | null>(null);
+  const [activeId, setActiveId] = useState(announcements[0].id);
 
-  const [dismissedIds, setDismissedIds] = useState<number[]>([]);
   useEffect(() => {
-    const dismissed = localStorage.getItem("dismissedAnnouncements");
-    if (dismissed) {
-      setDismissedIds(JSON.parse(dismissed));
+    try {
+      const saved = JSON.parse(
+        localStorage.getItem("dismissedAnnouncements") || "[]"
+      );
+      setDismissed(Array.isArray(saved) ? saved.filter(Number.isInteger) : []);
+    } catch {
+      setDismissed([]);
     }
   }, []);
 
-  const handleClose = (id: number) => {
-    const newDismissed = [...dismissedIds, id];
-    setDismissedIds(newDismissed);
-    localStorage.setItem(
-      "dismissedAnnouncements",
-      JSON.stringify(newDismissed)
-    );
-  };
+  if (!settings.showAnnouncement || !dismissed) return null;
+  const visible = announcements.filter((item) => !dismissed.includes(item.id));
+  const index = Math.max(
+    0,
+    visible.findIndex((item) => item.id === activeId)
+  );
+  const current = visible[index];
+  if (!current) return null;
 
-  // Filter enabled and non-dismissed announcements, sorted by ID (highest first)
-  const visibleAnnouncements = announcements
-    .filter((a) => a.enabled && !dismissedIds.includes(a.id))
-
-  if (visibleAnnouncements.length === 0 || !settings.showAnnouncement) {
-    return null;
+  function dismiss() {
+    const next = [...(dismissed ?? []), current.id];
+    setDismissed(next);
+    localStorage.setItem("dismissedAnnouncements", JSON.stringify(next));
   }
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-50 pointer-events-none">
-      <div className="max-w-5xl mx-auto px-4 pb-4">
-        <div className="flex flex-col gap-2 pointer-events-auto">
-          {visibleAnnouncements.map((announcement, index) => (
-            <Alert
-              key={announcement.id}
-              className="bg-zinc-900/95 flex items-center border-zinc-800 backdrop-blur-sm shadow-lg animate-in slide-in-from-bottom-5 duration-500"
-              style={{
-                animationDelay: `${index * 100}ms`,
-              }}
-            >
-              <div className="px-4">
-              <Info color="aqua" />
-              </div>
-              <AlertDescription className="text-zinc-200 pr-8">
-                <div
-                  className="leading-relaxed text-sm sm:text-lg text-white"
-                  dangerouslySetInnerHTML={{ __html: announcement.message }}
-                />
-              </AlertDescription>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => handleClose(announcement.id)}
-                className="absolute top-2 right-2 h-8 w-8 text-zinc-400 hover:text-white hover:bg-zinc-800"
-                aria-label="Dismiss announcement"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </Alert>
-          ))}
-        </div>
+    <aside
+      aria-label="Announcements"
+      className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-sm rounded-xl border border-zinc-700 bg-zinc-900 p-4 text-white shadow-xl sm:left-auto sm:right-5 sm:w-96"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="font-semibold">{current.title}</h2>
+        <button
+          type="button"
+          onClick={dismiss}
+          aria-label="Dismiss this announcement"
+          className="rounded p-1 text-zinc-400 hover:text-white"
+        >
+          <X size={18} />
+        </button>
       </div>
-    </div>
+      <p className="mt-1 text-sm text-zinc-300">{current.content}</p>
+      {current.action && (
+        <div className="mt-3 border-t border-zinc-700 pt-3">
+          {current.action}
+        </div>
+      )}
+      {visible.length > 1 && (
+        <nav
+          aria-label="Browse announcements"
+          className="mt-2 flex items-center justify-end gap-2 text-xs text-zinc-400"
+        >
+          <button
+            type="button"
+            aria-label="Previous announcement"
+            className="rounded p-2 hover:text-white"
+            onClick={() =>
+              setActiveId(
+                visible[(index + visible.length - 1) % visible.length].id
+              )
+            }
+          >
+            <ChevronLeft size={16} />
+          </button>
+          <span aria-live="polite">
+            {index + 1} of {visible.length}
+          </span>
+          <button
+            type="button"
+            aria-label="Next announcement"
+            className="rounded p-2 hover:text-white"
+            onClick={() =>
+              setActiveId(visible[(index + 1) % visible.length].id)
+            }
+          >
+            <ChevronRight size={16} />
+          </button>
+        </nav>
+      )}
+    </aside>
   );
-};
-
-export default Announcement;
+}
